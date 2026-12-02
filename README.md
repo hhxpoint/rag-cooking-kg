@@ -267,3 +267,12 @@ python src/api/server.py
 MIT License，详见 [LICENSE](LICENSE)。
 
 如果这个项目对你有帮助，欢迎 Star / Fork；课程设计引用请注明来源。
+
+<!-- project-chart:start -->
+
+## Project Composition
+
+<a href="assets/project-composition.svg"><img src="assets/project-composition.svg" alt="File type composition of hhxpoint/rag-cooking-kg" width="100%"></a>
+
+<sub>53 files by type · snapshot 2026-12-02</sub>
+<!-- project-chart:end -->
