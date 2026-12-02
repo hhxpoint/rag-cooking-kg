@@ -262,12 +262,6 @@ python src/api/server.py
 
 ---
 
-## License
-
-MIT License，详见 [LICENSE](LICENSE)。
-
-如果这个项目对你有帮助，欢迎 Star / Fork；课程设计引用请注明来源。
-
 <!-- project-chart:start -->
 
 ## Project Composition
@@ -276,3 +270,10 @@ MIT License，详见 [LICENSE](LICENSE)。
 
 <sub>53 files by type · snapshot 2026-12-02</sub>
 <!-- project-chart:end -->
+
+## License
+
+MIT License，详见 [LICENSE](LICENSE)。
+
+如果这个项目对你有帮助，欢迎 Star / Fork；课程设计引用请注明来源。
+
