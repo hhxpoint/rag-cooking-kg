@@ -15,8 +15,10 @@
   python scripts/make_demo_video.py
   python scripts/make_demo_video.py --keep-frames     # 保留中间截图供检查
 
-输出：D:\\rag\\系统演示视频.mp4（默认 1280x962、20fps、无声、14 个分镜、约 3 分钟）
-     D:\\rag\\系统演示视频_轻量版.mp4（960x720、15fps、约 9~12 MB，便于上传提交）
+输出：项目根目录下的 系统演示视频.mp4（默认 1280x962、20fps、无声、14 个分镜、约 3 分钟）
+     可用 --out 指定输出路径，例如生成文档站点用的轻量版：
+     python scripts/make_demo_video.py --reuse-frames --scale 0.75 --fps 12 --out docs/demo.mp4
+     也可用环境变量 SHIJIAN_BASE_URL 指定服务地址（默认 http://localhost:8000）
 """
 import os
 import sys
@@ -34,7 +36,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 FRAME_DIR = os.path.join(ROOT, "_demo_frames")
 OUT_MP4 = os.path.join(ROOT, "系统演示视频.mp4")
-BASE_URL = "http://localhost:8000"
+BASE_URL = os.environ.get("SHIJIAN_BASE_URL", "http://localhost:8000")
 
 CHROME_CANDIDATES = [
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -69,7 +71,7 @@ STEPS = [
 FPS = 20
 CROSS_FRAMES = 10          # 镜头间交叉溶解帧数（0.5 秒）
 BAR_H = 62                 # 字幕条高度
-COLOR_BG = (44, 82, 130)   # 与前端 header 一致的深蓝
+COLOR_BG = (36, 28, 21)    # 与「食鉴」桌面端侧栏一致的深咖色
 COLOR_WHITE = (255, 255, 255)
 
 
@@ -135,7 +137,7 @@ def add_caption(img, idx, total, text):
     d = ImageDraw.Draw(canvas)
     d.rectangle([0, h, w, h + BAR_H], fill=COLOR_BG)
     d.text((26, h + 17), "%02d / %02d" % (idx, total),
-           font=load_font(20), fill=(190, 214, 242))
+           font=load_font(20), fill=(222, 168, 128))
     d.text((168, h + 14), text, font=load_font(26), fill=COLOR_WHITE)
     return canvas
 
@@ -149,8 +151,8 @@ def cover_frame(w, h, title, subtitle, footer):
         box = d.textbbox((0, 0), text, font=font)
         d.text(((w - (box[2] - box[0])) / 2, y), text, font=font, fill=fill)
     center(title, h * 0.33, f_big, COLOR_WHITE)
-    center(subtitle, h * 0.33 + 82, f_mid, (205, 224, 246))
-    center(footer, h * 0.33 + 150, f_small, (170, 198, 232))
+    center(subtitle, h * 0.33 + 82, f_mid, (232, 214, 192))
+    center(footer, h * 0.33 + 150, f_small, (196, 168, 140))
     return im
 
 
@@ -173,7 +175,7 @@ def main():
 
     if not args.reuse_frames:
         if not check_service():
-            log("错误：服务未运行。请先在 D:\\rag 执行  python src/api/server.py")
+            log("错误：服务未运行。请先执行  python src/api/server.py  或  python desktop.py --web")
             return 1
         chrome = find_chrome()
         log("浏览器：%s" % chrome)
@@ -209,9 +211,9 @@ def main():
     log("画面尺寸：%d x %d" % (w, h))
 
     clips = [cover_frame(w, h,
-                         "基于RAG的烹饪知识图谱构建与推理系统",
+                         "食鉴 · 烹饪知识图谱工作台",
                          "系统功能演示（无声）",
-                         "烹饪知识图谱 · 图谱增强RAG问答 · 食材替代与禁忌推理 · 可视化交互 · 后台管理")]
+                         "知识图谱 · 图谱增强RAG问答 · 食材替代与禁忌推理 · 菜谱数据管理")]
     clips += frames
     clips.append(cover_frame(w, h,
                              "演示结束 · 感谢观看",

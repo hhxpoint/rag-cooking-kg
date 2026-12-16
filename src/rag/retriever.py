@@ -14,9 +14,13 @@ import json
 import pickle
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, ".."))
-ROOT = os.path.join(HERE, "..", "..")
-DATA_DIR = os.path.join(ROOT, "data")
+_SRC = os.path.abspath(os.path.join(HERE, ".."))
+if _SRC not in sys.path:
+    sys.path.insert(0, _SRC)
+from runtime_paths import data_dir as _data_dir, project_root as _project_root  # noqa: E402
+
+ROOT = _project_root()
+DATA_DIR = _data_dir()
 
 from rag.vector_store import BM25, build_corpus
 from kg.graph_store import GraphStore

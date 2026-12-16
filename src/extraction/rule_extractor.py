@@ -7,11 +7,17 @@
   3. disambiguate(name)       —— 实体消歧：别名 -> 标准名，避免图谱节点重复
 """
 import os
+import sys
 import json
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(HERE, "..", "..", "data")
+_SRC = os.path.abspath(os.path.join(HERE, ".."))
+if _SRC not in sys.path:
+    sys.path.insert(0, _SRC)
+from runtime_paths import data_dir as _data_dir  # noqa: E402
+
+DATA_DIR = _data_dir()
 
 # 载入食材主表与别名映射（用于在文本抽取时判定实体类别）
 with open(os.path.join(DATA_DIR, "ingredient_master.json"), encoding="utf-8") as f:

@@ -12,12 +12,16 @@ import json
 import math
 import pickle
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(HERE, "..", "..")
-sys_path = os.path.join(HERE, "..")
 import sys
-sys.path.insert(0, sys_path)
-DATA_DIR = os.path.join(ROOT, "data")
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys_path = os.path.abspath(os.path.join(HERE, ".."))
+if sys_path not in sys.path:
+    sys.path.insert(0, sys_path)
+from runtime_paths import data_dir as _data_dir, project_root as _project_root  # noqa: E402
+
+ROOT = _project_root()
+DATA_DIR = _data_dir()
 
 from extraction.rule_extractor import INGREDIENT_MASTER
 
@@ -74,7 +78,8 @@ class BM25:
         self.avgdl = sum(len(d) for d in self.docs) / max(self.N, 1)
         for toks in self.docs:
             seen = set(toks)
-            for t in seen:
+            # 排序后遍历：保证 df/idf 插入顺序确定，重建出的 bm25.pkl 字节级可复现
+            for t in sorted(seen):
                 self.df[t] = self.df.get(t, 0) + 1
         for t, d in self.df.items():
             self.idf[t] = math.log(1 + (self.N - d + 0.5) / (d + 0.5))

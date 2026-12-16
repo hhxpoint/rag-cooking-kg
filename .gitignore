@@ -10,3 +10,13 @@ venv/
 data/*.pkl
 !data/graph.pkl
 !data/bm25.pkl
+data/*.bak_test
+data/*.tmp
+
+# 前端测试 / 打包产物
+_pwv_out.txt
+_demo_frames/
+_chrome_*/
+build/
+dist/
+*.spec

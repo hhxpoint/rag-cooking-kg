@@ -12,8 +12,12 @@ import sys
 import json
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, ".."))   # 将 src 加入搜索路径
-DATA_DIR = os.path.join(HERE, "..", "..", "data")
+_SRC = os.path.abspath(os.path.join(HERE, ".."))
+if _SRC not in sys.path:
+    sys.path.insert(0, _SRC)   # 将 src 加入搜索路径
+from runtime_paths import data_dir as _data_dir  # noqa: E402
+
+DATA_DIR = _data_dir()
 
 with open(os.path.join(DATA_DIR, "ingredient_master.json"), encoding="utf-8") as f:
     MASTER = json.load(f)

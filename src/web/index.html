@@ -1,375 +1,519 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>基于RAG的烹饪知识图谱构建与推理系统</title>
+<title>食鉴 · 烹饪知识图谱工作台</title>
+<link rel="icon" href="/static/icon.png">
+<link rel="stylesheet" href="/static/app.css">
 <script src="/static/d3.v7.min.js"></script>
-<style>
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
-         background: #f4f6f9; color: #1f2937; }
-  header { background: linear-gradient(90deg,#2c5282,#3182ce); color: #fff; padding: 14px 24px;
-           box-shadow: 0 2px 6px rgba(0,0,0,.1); }
-  header h1 { margin: 0; font-size: 20px; }
-  header small { opacity: .85; }
-  nav { display: flex; flex-wrap: wrap; gap: 6px; background: #fff; padding: 8px 16px;
-        border-bottom: 1px solid #e5e7eb; }
-  nav button { border: none; background: #eef2f7; color: #2c5282; padding: 8px 14px;
-               border-radius: 6px; cursor: pointer; font-size: 14px; }
-  nav button.active { background: #3182ce; color: #fff; }
-  main { padding: 18px 24px; max-width: 1200px; margin: 0 auto; }
-  .tab { display: none; } .tab.active { display: block; }
-  .card { background: #fff; border-radius: 10px; padding: 18px; box-shadow: 0 1px 4px rgba(0,0,0,.06);
-          margin-bottom: 16px; }
-  h2 { margin-top: 0; font-size: 17px; color: #2c5282; }
-  label { display: block; font-size: 13px; color: #4b5563; margin: 10px 0 4px; }
-  input, textarea, select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1;
-         border-radius: 6px; font-size: 14px; font-family: inherit; }
-  textarea { min-height: 70px; resize: vertical; }
-  button.action { background: #3182ce; color:#fff; border:none; padding: 9px 18px; border-radius:6px;
-         cursor:pointer; font-size:14px; margin-top:10px; }
-  button.action:hover { background:#2c5282; }
-  .row { display:flex; gap:12px; flex-wrap:wrap; }
-  .row > div { flex:1; min-width:180px; }
-  .stat-grid { display:grid; grid-template-columns: repeat(auto-fill,minmax(150px,1fr)); gap:12px; }
-  .stat { background:#eef6ff; border-radius:8px; padding:14px; text-align:center; }
-  .stat .num { font-size:26px; font-weight:700; color:#2c5282; }
-  .stat .lbl { font-size:13px; color:#4b5563; margin-top:4px; }
-  #graph { width:100%; height:560px; border:1px solid #e5e7eb; border-radius:8px; background:#fafcff; }
-  .legend span { display:inline-block; margin-right:12px; font-size:12px; }
-  .dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:4px; vertical-align:middle; }
-  .answer { white-space:pre-wrap; background:#f8fafc; border-left:4px solid #3182ce; padding:12px;
-            border-radius:6px; font-size:14px; line-height:1.6; }
-  .risk-high { color:#e15759; font-weight:700; }
-  .risk-mid { color:#f28e2b; font-weight:700; }
-  .risk-low { color:#59a14f; font-weight:700; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { border:1px solid #e5e7eb; padding:7px 9px; text-align:left; }
-  th { background:#f1f5f9; }
-  .pill { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; background:#eef2f7; }
-  .small { font-size:12px; color:#6b7280; }
-  .alt { padding:8px 10px; border:1px solid #e5e7eb; border-radius:6px; margin-top:8px; }
-  .warn { background:#fff5f5; border-left:4px solid #e15759; padding:8px 10px; margin-top:6px; border-radius:6px; }
-  .sug { background:#f0fff4; border-left:4px solid #59a14f; padding:8px 10px; margin-top:6px; border-radius:6px; }
-  #nodeDetail { font-size:13px; }
-  .kv { margin:3px 0; }
-</style>
 </head>
 <body>
-<header>
-  <h1>基于RAG的烹饪知识图谱构建与推理系统</h1>
-  <small>知识图谱构建 · 图谱增强RAG问答 · 食材替代与禁忌推理 · 可视化交互 · 后台管理</small>
-</header>
-<nav>
-  <button data-tab="overview" class="active">系统概览</button>
-  <button data-tab="graph">图谱可视化</button>
-  <button data-tab="qa">RAG问答</button>
-  <button data-tab="sub">食材替代</button>
-  <button data-tab="taboo">禁忌校验</button>
-  <button data-tab="admin">后台管理</button>
-</nav>
-<main>
-  <!-- 概览 -->
-  <section class="tab active" id="tab-overview">
-    <div class="card">
-      <h2>系统概览</h2>
-      <div class="stat-grid" id="statGrid"></div>
-      <p class="small" id="relInfo"></p>
-    </div>
-    <div class="card">
-      <h2>系统功能说明</h2>
-      <p>本系统围绕"烹饪领域"构建知识图谱（菜谱/食材/调料/工序/口味/功效/人群七类实体，含包含、属于、搭配、相克、适用、具有功效、采用工序、替代八类关系），
-      并在此基础上实现：</p>
-      <ul>
-        <li><b>图谱增强RAG问答</b>：向量文本召回 + 图谱结构化召回两路融合，回答菜谱与食疗问题；</li>
-        <li><b>食材替代推理</b>：基于属性相似度与显式替代关系，推荐可替代食材；</li>
-        <li><b>饮食禁忌校验</b>：基于规则遍历食材，匹配过敏源/体质/相克，给出风险与调整建议；</li>
-        <li><b>可视化与后台</b>：力导向图谱交互浏览，菜谱数据增删改查。</li>
-      </ul>
-    </div>
-  </section>
+<!-- 图标精灵（feather 风格线性图标，全部内联，离线可用） -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 7.1 4M15.7 6.5l-7.1 4"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H5l-2 2V11.5A8.5 8.5 0 0 1 11.5 3h1A8.5 8.5 0 0 1 21 11.5z"/><path d="M8 10h8M8 14h5"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 4 13c0-5 4-9 16-9 0 12-4 16-9 16z"/><path d="M4 20c3-6 7-9 12-11"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7l10-5z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.7-4 3-9 3s-9-1.3-9-3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M10 14h4"/></symbol>
+</svg>
 
-  <!-- 图谱 -->
-  <section class="tab" id="tab-graph">
-    <div class="card">
-      <h2>知识图谱可视化</h2>
-      <div class="row">
-        <div><label>搜索实体（菜名/食材，如：番茄炒蛋、牛肉）</label>
-          <input id="graphSearch" placeholder="输入实体名后回车"></div>
-        <div style="flex:0 0 160px"><label>&nbsp;</label>
-          <button class="action" onclick="loadSample()">加载示例图谱</button></div>
+<div class="app">
+  <!-- ======================= 侧边栏 ======================= -->
+  <nav class="sidebar" aria-label="主导航">
+    <div class="brand">
+      <div class="brand-mark"><img src="/static/icon.png" alt="食鉴图标"></div>
+      <div class="brand-text">
+        <div class="brand-name">食鉴</div>
+        <div class="brand-sub">烹饪知识图谱工作台</div>
       </div>
-      <div class="legend" style="margin-top:10px">
-        <span><i class="dot" style="background:#4e79a7"></i>菜谱</span>
-        <span><i class="dot" style="background:#59a14f"></i>食材</span>
-        <span><i class="dot" style="background:#e15759"></i>调料</span>
-        <span><i class="dot" style="background:#f28e2b"></i>工序</span>
-        <span><i class="dot" style="background:#edc948"></i>口味</span>
-        <span><i class="dot" style="background:#b07aa1"></i>功效</span>
-        <span><i class="dot" style="background:#76b7b2"></i>人群</span>
-      </div>
-      <svg id="graph"></svg>
-      <div id="nodeDetail" class="card" style="display:none"></div>
     </div>
-  </section>
+    <div class="nav-scroll">
+      <div class="nav-section">工作台</div>
+      <button class="nav-item active" data-tab="overview"><svg class="ic"><use href="#i-grid"/></svg><span>系统概览</span></button>
+      <button class="nav-item" data-tab="graph"><svg class="ic"><use href="#i-graph"/></svg><span>知识图谱</span></button>
+      <button class="nav-item" data-tab="qa"><svg class="ic"><use href="#i-chat"/></svg><span>图谱问答</span></button>
+      <div class="nav-section">推理工具</div>
+      <button class="nav-item" data-tab="sub"><svg class="ic"><use href="#i-swap"/></svg><span>食材替代</span></button>
+      <button class="nav-item" data-tab="taboo"><svg class="ic"><use href="#i-shield"/></svg><span>禁忌校验</span></button>
+      <div class="nav-section">数据</div>
+      <button class="nav-item" data-tab="admin"><svg class="ic"><use href="#i-book"/></svg><span>菜谱管理</span></button>
+      <div class="nav-section">系统</div>
+      <button class="nav-item" data-tab="settings"><svg class="ic"><use href="#i-settings"/></svg><span>设置与关于</span></button>
+    </div>
+    <div class="sidebar-foot">
+      <div class="svc-pill" id="svcPill"><span class="dot"></span><span id="svcText">本地服务连接中…</span></div>
+      <div class="ver" id="verText">食鉴 · 本地离线运行</div>
+    </div>
+  </nav>
 
-  <!-- RAG问答 -->
-  <section class="tab" id="tab-qa">
-    <div class="card">
-      <h2>图谱增强 RAG 问答</h2>
-      <label>你的问题（如：牛奶过敏能用什么替代？ / 补气血的汤有哪些？ / 孕妇能吃螃蟹吗？）</label>
-      <textarea id="qaQuestion"></textarea>
-      <div class="row">
-        <div><label>过敏源（逗号分隔，可空，如：奶,海鲜）</label>
-          <input id="qaAllergies" placeholder="例：奶,海鲜"></div>
-        <div><label>人群/体质（逗号分隔，可空，如：孕妇,高血压）</label>
-          <input id="qaPeople" placeholder="例：孕妇"></div>
+  <div class="main">
+    <!-- ======================= 顶栏 ======================= -->
+    <header class="topbar">
+      <div class="topbar-title">
+        <h1 id="pageTitle">系统概览</h1>
+        <p id="pageDesc">图谱规模、数据分布与评测结果一览</p>
       </div>
-      <button class="action" onclick="askQA()">提问</button>
-      <div id="qaAnswer" class="answer" style="margin-top:12px;display:none"></div>
-    </div>
-  </section>
+      <div class="topbar-actions">
+        <div class="global-search" id="globalSearchWrap">
+          <svg class="ic"><use href="#i-search"/></svg>
+          <input id="globalSearch" placeholder="搜索菜谱或食材" autocomplete="off" aria-label="全局搜索">
+          <kbd>Ctrl K</kbd>
+          <div class="suggest-menu" id="globalSuggest"></div>
+        </div>
+        <button class="icon-btn" id="themeToggle" title="切换深浅色" aria-label="切换深浅色">
+          <svg class="ic"><use href="#i-moon"/></svg>
+        </button>
+      </div>
+    </header>
 
-  <!-- 替代 -->
-  <section class="tab" id="tab-sub">
-    <div class="card">
-      <h2>食材替代推理</h2>
-      <div class="row">
-        <div><label>待替代食材（如：牛奶 / 五花肉）</label>
-          <input id="subIng" placeholder="牛奶"></div>
-        <div><label>过敏源（逗号分隔，可空）</label>
-          <input id="subAllergies" placeholder="奶"></div>
-        <div><label>所在菜品其它食材（逗号分隔，可空）</label>
-          <input id="subDish" placeholder=""></div>
-      </div>
-      <button class="action" onclick="askSub()">推荐替代</button>
-      <div id="subResult" style="margin-top:12px"></div>
-    </div>
-  </section>
+    <main class="content" id="content">
+      <!-- ======================= 概览 ======================= -->
+      <section class="page active" id="tab-overview">
+        <div class="hero card">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-dot"></span>GRAPH-ENHANCED RAG · 本地离线可运行</div>
+            <h2 class="hero-title">把六百道家常菜，<br>织成一张<span class="accent">可推理</span>的知识图谱。</h2>
+            <p class="hero-sub">从菜谱数据生成、实体消歧、图谱构建，到混合检索、确定性推理与可追溯生成——所有环节都在本机完成，不依赖任何外部服务。</p>
+            <div class="hero-actions">
+              <button class="btn primary" data-goto="qa"><svg class="ic"><use href="#i-chat"/></svg>开始提问</button>
+              <button class="btn ghost" data-goto="graph"><svg class="ic"><use href="#i-graph"/></svg>探索知识图谱</button>
+            </div>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <svg viewBox="0 0 420 300">
+              <circle cx="250" cy="150" r="128" fill="none" stroke="currentColor" stroke-opacity=".16"/>
+              <circle cx="250" cy="150" r="96" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-dasharray="3 6"/>
+              <circle cx="250" cy="150" r="62" fill="none" stroke="currentColor" stroke-opacity=".28"/>
+              <g class="hero-links" stroke="currentColor" stroke-opacity=".38" stroke-width="1.2">
+                <line x1="250" y1="150" x2="250" y2="54"/><line x1="250" y1="150" x2="340" y2="98"/>
+                <line x1="250" y1="150" x2="340" y2="202"/><line x1="250" y1="150" x2="250" y2="246"/>
+                <line x1="250" y1="150" x2="160" y2="202"/><line x1="250" y1="150" x2="160" y2="98"/>
+                <line x1="250" y1="54" x2="340" y2="98"/><line x1="340" y1="202" x2="160" y2="202"/>
+                <line x1="160" y1="98" x2="250" y2="54"/><line x1="160" y1="98" x2="96" y2="150"/>
+                <line x1="160" y1="202" x2="96" y2="150"/>
+              </g>
+              <g class="hero-nodes">
+                <circle cx="250" cy="150" r="13" fill="var(--accent)"/>
+                <circle cx="250" cy="150" r="22" fill="none" stroke="var(--accent)" stroke-opacity=".35" class="pulse"/>
+                <circle cx="250" cy="54" r="8" fill="#4F6D9A"/>
+                <circle cx="340" cy="98" r="8" fill="#5E8C61"/>
+                <circle cx="340" cy="202" r="8" fill="#C0604E"/>
+                <circle cx="250" cy="246" r="8" fill="#8B6BA8"/>
+                <circle cx="160" cy="202" r="8" fill="#D08A3E"/>
+                <circle cx="160" cy="98" r="8" fill="#4E9A94"/>
+                <circle cx="96" cy="150" r="8" fill="#C7A63A"/>
+              </g>
+              <g class="hero-labels">
+                <text x="250" y="44" text-anchor="middle">菜谱</text>
+                <text x="340" y="86" text-anchor="middle">食材</text>
+                <text x="340" y="226" text-anchor="middle">功效</text>
+                <text x="250" y="272" text-anchor="middle">替代</text>
+                <text x="160" y="226" text-anchor="middle">口味</text>
+                <text x="160" y="86" text-anchor="middle">人群</text>
+                <text x="84" y="140" text-anchor="middle">相克</text>
+                <text x="250" y="185" text-anchor="middle" class="hero-center-label">图谱增强 RAG</text>
+              </g>
+            </svg>
+          </div>
+        </div>
 
-  <!-- 禁忌 -->
-  <section class="tab" id="tab-taboo">
-    <div class="card">
-      <h2>饮食禁忌校验推理</h2>
-      <label>食材列表（逗号分隔，如：螃蟹,年糕,姜）</label>
-      <textarea id="tabooIng" placeholder="螃蟹,年糕,姜"></textarea>
-      <div class="row">
-        <div><label>过敏源（逗号分隔，可空）</label>
-          <input id="tabooAllergies" placeholder="海鲜"></div>
-        <div><label>人群/体质（逗号分隔，可空）</label>
-          <input id="tabooPeople" placeholder="孕妇"></div>
-      </div>
-      <button class="action" onclick="askTaboo()">校验</button>
-      <div id="tabooResult" style="margin-top:12px"></div>
-    </div>
-  </section>
+        <div class="stat-grid" id="statGrid"></div>
 
-  <!-- 后台 -->
-  <section class="tab" id="tab-admin">
-    <div class="card">
-      <h2>后台管理 · 菜谱数据</h2>
-      <div class="row">
-        <div><label>搜索菜名</label><input id="adminSearch" oninput="loadRecipes()" placeholder="输入菜名"></div>
-        <div style="flex:0 0 160px"><label>&nbsp;</label>
-          <button class="action" onclick="openForm()">+ 新增菜谱</button></div>
-      </div>
-      <div id="adminTable" style="margin-top:12px;overflow:auto"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div><h3>实体分布</h3><p>7 类实体节点 · 共 <b id="entTotal">–</b> 个</p></div>
+              <span class="tag">graph.json</span>
+            </div>
+            <div class="bars" id="entityBars"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div><h3>关系分布</h3><p>8 类语义关系 · 共 <b id="relTotal">–</b> 条</p></div>
+              <span class="tag">13k edges</span>
+            </div>
+            <div class="bars" id="relBars"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div><h3>评测结果</h3><p>26 道评测题 · 仓库内真实运行产物</p></div>
+              <span class="tag ok">可复现</span>
+            </div>
+            <div id="evalCard" class="eval"><div class="skeleton-row"></div><div class="skeleton-row"></div><div class="skeleton-row"></div></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div><h3>快速开始</h3><p>点击示例，直接带入对应工具</p></div>
+            </div>
+            <div id="quickStart" class="quick">
+              <button class="quick-item" data-goto="qa" data-example="补气血的汤有哪些？">
+                <span class="qi-ic" style="--c:var(--blue);--cs:var(--blue-soft)"><svg class="ic"><use href="#i-chat"/></svg></span>
+                <span class="qi-text"><b>问问图谱</b><small>「补气血的汤有哪些？」</small></span>
+                <svg class="ic qi-arrow"><use href="#i-arrow-right"/></svg>
+              </button>
+              <button class="quick-item" data-goto="sub" data-example="五花肉">
+                <span class="qi-ic" style="--c:var(--sage);--cs:var(--sage-soft)"><svg class="ic"><use href="#i-swap"/></svg></span>
+                <span class="qi-text"><b>食材替代推理</b><small>「五花肉可以用什么替代？」</small></span>
+                <svg class="ic qi-arrow"><use href="#i-arrow-right"/></svg>
+              </button>
+              <button class="quick-item" data-goto="taboo" data-example="孕妇">
+                <span class="qi-ic" style="--c:var(--danger);--cs:var(--danger-soft)"><svg class="ic"><use href="#i-shield"/></svg></span>
+                <span class="qi-text"><b>饮食禁忌校验</b><small>「螃蟹 + 年糕 + 姜，孕妇能吃吗？」</small></span>
+                <svg class="ic qi-arrow"><use href="#i-arrow-right"/></svg>
+              </button>
+              <button class="quick-item" data-goto="graph" data-example="番茄炒蛋">
+                <span class="qi-ic" style="--c:var(--accent);--cs:var(--accent-soft)"><svg class="ic"><use href="#i-graph"/></svg></span>
+                <span class="qi-text"><b>探索知识图谱</b><small>以「番茄炒蛋」为中心展开邻居</small></span>
+                <svg class="ic qi-arrow"><use href="#i-arrow-right"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================= 知识图谱 ======================= -->
+      <section class="page" id="tab-graph">
+        <div class="graph-layout">
+          <div class="card graph-card">
+            <div class="graph-toolbar">
+              <div class="input-with-icon graph-search-wrap">
+                <svg class="ic"><use href="#i-search"/></svg>
+                <input id="graphSearch" placeholder="搜索菜名或食材（番茄炒蛋、牛肉…），回车展开子图" autocomplete="off">
+                <div class="suggest-menu" id="graphSuggest"></div>
+              </div>
+              <div class="seg" id="radiusSeg" role="group" aria-label="子图半径">
+                <button data-radius="1" class="active">1 跳</button><button data-radius="2">2 跳</button>
+              </div>
+              <button class="btn ghost sm" onclick="loadSample()" title="载入若干菜谱构成的示例图"><svg class="ic"><use href="#i-spark"/></svg>示例图谱</button>
+              <button class="btn ghost sm" id="graphExport" title="导出当前图谱为 PNG"><svg class="ic"><use href="#i-download"/></svg>导出</button>
+            </div>
+            <div class="graph-filters" id="graphFilters"></div>
+            <div class="graph-stage" id="graphStage">
+              <svg id="graph"></svg>
+              <div class="graph-empty" id="graphEmpty">
+                <svg class="ic"><use href="#i-graph"/></svg>
+                <p>输入菜名或食材，展开它在图谱中的邻里关系</p>
+              </div>
+              <div class="graph-zoom">
+                <button id="zoomIn" title="放大"><svg class="ic"><use href="#i-plus"/></svg></button>
+                <button id="zoomOut" title="缩小"><svg class="ic"><use href="#i-minus"/></svg></button>
+                <button id="zoomFit" title="适应画布"><svg class="ic"><use href="#i-fit"/></svg></button>
+              </div>
+              <div class="graph-meta" id="graphMeta">–</div>
+            </div>
+          </div>
+          <aside class="card graph-side">
+            <div id="graphSideDefault">
+              <h3 class="side-title">图谱阅读指南</h3>
+              <p class="side-p">单击节点查看属性与关系；双击节点展开它的邻居；拖拽节点可整理布局，滚轮缩放画布。</p>
+              <div class="legend" id="graphLegend"></div>
+              <div class="side-tip">示例图谱由约 14 道菜谱及其食材、调料、工序、口味、功效、人群邻居构成。</div>
+            </div>
+            <div id="nodeDetail" style="display:none"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ======================= RAG 问答 ======================= -->
+      <section class="page" id="tab-qa">
+        <div class="qa-layout">
+          <div class="card chat-card">
+            <div class="chat-head">
+              <div class="chat-title">
+                <span class="avatar-sm">鉴</span>
+                <div><h3>图谱增强问答</h3><p>混合检索 · 意图路由 · 可追溯作答</p></div>
+              </div>
+              <button class="btn ghost sm" id="qaClear"><svg class="ic"><use href="#i-trash"/></svg>清空对话</button>
+            </div>
+            <div class="chat-scroll" id="qaMessages">
+              <div class="chat-empty" id="qaWelcome">
+                <div class="chat-empty-mark"><img src="/static/icon.png" alt=""></div>
+                <h3>有什么想问的？</h3>
+                <p>菜谱检索、食材替代、饮食禁忌……试试下面的问题，或者在下方直接输入。</p>
+                <div class="chips center" id="qaWelcomeChips"></div>
+              </div>
+            </div>
+            <div class="composer">
+              <div class="composer-row">
+                <textarea id="qaQuestion" rows="1" placeholder="例如：牛奶过敏能用什么替代？（Enter 发送，Shift+Enter 换行）"></textarea>
+                <button class="btn primary send-btn" id="qaSend" title="提问" aria-label="提问"><svg class="ic"><use href="#i-send"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <aside class="qa-aside">
+            <div class="card">
+              <h3 class="side-title"><svg class="ic"><use href="#i-users"/></svg>用户画像</h3>
+              <p class="side-p">画像会随问题送入推理层，影响替代过滤与禁忌判定。</p>
+              <label class="field-label" for="qaAllergies">过敏源</label>
+              <input id="qaAllergies" class="input" placeholder="例：奶,海鲜" autocomplete="off">
+              <div class="chips" id="qaAllergyChips"></div>
+              <label class="field-label" for="qaPeople">人群 / 体质</label>
+              <input id="qaPeople" class="input" placeholder="例：孕妇,高血压" autocomplete="off">
+              <div class="chips" id="qaPeopleChips"></div>
+            </div>
+            <div class="card">
+              <h3 class="side-title"><svg class="ic"><use href="#i-spark"/></svg>试试这些问题</h3>
+              <div class="example-list" id="qaExamples"></div>
+            </div>
+            <div class="card">
+              <h3 class="side-title"><svg class="ic"><use href="#i-layers"/></svg>一次问答的推理链路</h3>
+              <ol class="pipeline">
+                <li><b>意图识别</b><span>替代 / 禁忌 / 通用检索</span></li>
+                <li><b>两路召回</b><span>BM25 文本 + 图谱结构化事实</span></li>
+                <li><b>规则推理</b><span>属性相似度替代 / 四类禁忌校验</span></li>
+                <li><b>抽取式生成</b><span>结论逐条可回溯，幻觉率 0</span></li>
+              </ol>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ======================= 食材替代 ======================= -->
+      <section class="page" id="tab-sub">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>食材替代推理</h3>
+              <p>显式替代关系优先，其次按口味 / 功效 / 营养 / 性味相似度打分，并对过敏源与相克食材施加强惩罚。</p>
+            </div>
+          </div>
+          <div class="form-grid three">
+            <div>
+              <label class="field-label" for="subIng">待替代食材</label>
+              <div class="input-with-icon">
+                <svg class="ic"><use href="#i-leaf"/></svg>
+                <input id="subIng" list="ingredientList" placeholder="例如：五花肉 / 牛奶 / 鸡蛋" autocomplete="off">
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="subAllergies">过敏源（逗号分隔，可空）</label>
+              <input id="subAllergies" class="input" placeholder="例如：奶" autocomplete="off">
+            </div>
+            <div>
+              <label class="field-label" for="subDish">菜品中其它食材（逗号分隔，可空）</label>
+              <input id="subDish" class="input" placeholder="用于排除相克候选" autocomplete="off">
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn primary" id="subBtn"><svg class="ic"><use href="#i-swap"/></svg>推荐替代</button>
+            <div class="chips" id="subExamples"></div>
+          </div>
+        </div>
+        <div id="subResult"></div>
+      </section>
+
+      <!-- ======================= 禁忌校验 ======================= -->
+      <section class="page" id="tab-taboo">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>饮食禁忌校验推理</h3>
+              <p>覆盖过敏源、忌口食材、体质 / 人群禁忌与食材相克四类规则，输出风险等级、提示与可执行建议。</p>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="span-2">
+              <label class="field-label" for="tabooIng">食材列表（逗号分隔）</label>
+              <input id="tabooIng" class="input" placeholder="例如：螃蟹,年糕,姜" autocomplete="off">
+            </div>
+            <div>
+              <label class="field-label" for="tabooAllergies">过敏源（逗号分隔，可空）</label>
+              <input id="tabooAllergies" class="input" placeholder="例如：海鲜" autocomplete="off">
+            </div>
+            <div>
+              <label class="field-label" for="tabooPeople">人群 / 体质（逗号分隔，可空）</label>
+              <input id="tabooPeople" class="input" placeholder="例如：孕妇,高血压" autocomplete="off">
+            </div>
+          </div>
+          <div class="chips" id="tabooQuick"></div>
+          <div class="form-actions">
+            <button class="btn primary" id="tabooBtn"><svg class="ic"><use href="#i-shield"/></svg>开始校验</button>
+            <span class="form-hint">示例：</span>
+            <div class="chips" id="tabooExamples"></div>
+          </div>
+        </div>
+        <div id="tabooResult"></div>
+      </section>
+
+      <!-- ======================= 菜谱管理 ======================= -->
+      <section class="page" id="tab-admin">
+        <div class="card">
+          <div class="admin-head">
+            <div class="input-with-icon admin-search">
+              <svg class="ic"><use href="#i-search"/></svg>
+              <input id="adminSearch" placeholder="按菜名或菜系搜索…" autocomplete="off">
+            </div>
+            <div class="admin-actions">
+              <span class="admin-count" id="adminCount">–</span>
+              <button class="btn primary" id="adminAdd"><svg class="ic"><use href="#i-plus"/></svg>新增菜谱</button>
+            </div>
+          </div>
+          <div class="table-wrap" id="adminTable"></div>
+          <div class="pager" id="adminPager"></div>
+        </div>
+      </section>
+
+      <!-- ======================= 设置与关于 ======================= -->
+      <section class="page" id="tab-settings">
+        <div class="grid-2">
+          <div class="card">
+            <div class="about-head">
+              <img src="/static/icon.png" class="about-icon" alt="食鉴图标">
+              <div>
+                <h3>食鉴 · 烹饪知识图谱工作台</h3>
+                <p class="side-p" id="aboutVer">v2.0.0 · 以图为谱，以问为鉴</p>
+              </div>
+            </div>
+            <p class="about-p">面向烹饪领域的轻量级知识图谱与 GraphRAG 桌面应用：菜谱数据生成、知识抽取、图谱构建、BM25 + 图谱两路召回、确定性推理、可追溯生成与可视化交互，全部在本机离线完成。</p>
+            <div class="tech-chips">
+              <span class="tag">Python 标准库 HTTP</span><span class="tag">NetworkX</span>
+              <span class="tag">BM25</span><span class="tag">D3 v7</span><span class="tag">pywebview · WebView2</span>
+            </div>
+            <div class="link-row">
+              <a class="btn ghost sm" id="linkRepo" href="https://github.com/hhxpoint/rag-cooking-kg" target="_blank" rel="noopener"><svg class="ic"><use href="#i-external"/></svg>GitHub 仓库</a>
+              <a class="btn ghost sm" id="linkDocs" href="https://github.com/hhxpoint/rag-cooking-kg/tree/main/docs" target="_blank" rel="noopener"><svg class="ic"><use href="#i-book"/></svg>功能与开发文档</a>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="card-h">外观</h3>
+            <div class="seg theme-seg" id="themeSeg" role="group" aria-label="主题">
+              <button data-theme="light"><svg class="ic"><use href="#i-sun"/></svg>浅色</button>
+              <button data-theme="dark"><svg class="ic"><use href="#i-moon"/></svg>深色</button>
+            </div>
+            <h3 class="card-h">数据与索引</h3>
+            <div class="kv-grid" id="dataInfo">
+              <div><span>图谱规模</span><b id="siGraph">–</b></div>
+              <div><span>菜谱数据</span><b id="siRecipes">–</b></div>
+              <div><span>食材主表</span><b id="siIngredients">–</b></div>
+              <div><span>别名映射</span><b id="siAliases">–</b></div>
+            </div>
+            <div class="data-path" id="dataPath">data/raw_recipes.json · data/graph.pkl · data/bm25.pkl</div>
+            <div class="btn-row">
+              <button class="btn primary" id="rebuildBtn"><svg class="ic"><use href="#i-refresh"/></svg>重建图谱与索引</button>
+              <button class="btn ghost" id="openDataBtn"><svg class="ic"><use href="#i-folder"/></svg>打开数据目录</button>
+            </div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="card-h"><svg class="ic"><use href="#i-keyboard"/></svg>快捷键</h3>
+            <div class="shortcut-list">
+              <div><span>聚焦全局搜索</span><kbd>Ctrl</kbd><kbd>K</kbd></div>
+              <div><span>发送问题</span><kbd>Enter</kbd></div>
+              <div><span>换行</span><kbd>Shift</kbd><kbd>Enter</kbd></div>
+              <div><span>关闭弹窗</span><kbd>Esc</kbd></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="card-h"><svg class="ic"><use href="#i-database"/></svg>评测数据</h3>
+            <div id="evalMini" class="eval-mini">–</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ======================= 菜谱编辑弹窗 ======================= -->
+<dialog id="recipeDialog" class="dialog">
+  <div class="dialog-card">
+    <div class="dialog-head">
+      <div><h3 id="formTitle">新增菜谱</h3><p id="formSub">保存后将自动重建图谱与 BM25 索引</p></div>
+      <button class="icon-btn sm" data-close="recipeDialog" aria-label="关闭"><svg class="ic"><use href="#i-x"/></svg></button>
     </div>
-    <div class="card" id="formCard" style="display:none">
-      <h2 id="formTitle">新增菜谱</h2>
+    <div class="dialog-body">
       <input type="hidden" id="f_id">
-      <div class="row">
-        <div><label>菜名</label><input id="f_name"></div>
-        <div><label>菜系</label><input id="f_cuisine"></div>
+      <div class="form-grid">
+        <div><label class="field-label" for="f_name">菜名 <i>*</i></label><input id="f_name" class="input" placeholder="例如：番茄炒蛋"></div>
+        <div><label class="field-label" for="f_cuisine">菜系</label><input id="f_cuisine" class="input" placeholder="例如：家常菜"></div>
+        <div><label class="field-label" for="f_difficulty">难度</label>
+          <select id="f_difficulty" class="input"><option>简单</option><option>中等</option><option>稍难</option></select></div>
+        <div><label class="field-label" for="f_time">耗时（分钟）</label><input id="f_time" type="number" min="1" max="1440" class="input" value="15"></div>
+        <div><label class="field-label" for="f_servings">份数</label><input id="f_servings" type="number" min="1" max="100" class="input" value="2"></div>
       </div>
-      <div class="row">
-        <div><label>难度</label>
-          <select id="f_difficulty"><option>简单</option><option>中等</option><option>稍难</option></select></div>
-        <div><label>耗时(分钟)</label><input id="f_time" type="number"></div>
-        <div><label>份数</label><input id="f_servings" type="number"></div>
+      <label class="field-label" for="f_ingredients">食材与调料（逗号分隔，自动按主表归类）</label>
+      <input id="f_ingredients" class="input" placeholder="番茄,鸡蛋,食盐,食用油">
+      <div class="form-grid">
+        <div><label class="field-label" for="f_flavors">口味（逗号分隔）</label><input id="f_flavors" class="input" placeholder="酸甜,咸鲜"></div>
+        <div><label class="field-label" for="f_effects">功效（逗号分隔）</label><input id="f_effects" class="input" placeholder="补气血,健脾"></div>
       </div>
-      <label>食材（逗号分隔，自动归类）</label>
-      <input id="f_ingredients" placeholder="番茄,鸡蛋,食盐">
-      <label>简介</label>
-      <textarea id="f_desc"></textarea>
-      <button class="action" onclick="saveRecipe()">保存</button>
-      <button class="action" style="background:#9ca3af" onclick="closeForm()">取消</button>
+      <label class="field-label" for="f_steps">做法步骤（每行一步）</label>
+      <textarea id="f_steps" class="input" rows="3" placeholder="将番茄切块，鸡蛋打散…"></textarea>
+      <label class="field-label" for="f_desc">简介</label>
+      <textarea id="f_desc" class="input" rows="2" placeholder="一句话介绍这道菜"></textarea>
     </div>
-  </section>
-</main>
+    <div class="dialog-foot">
+      <button class="btn ghost" data-close="recipeDialog">取消</button>
+      <button class="btn primary" id="saveRecipeBtn"><svg class="ic"><use href="#i-check"/></svg>保存并重建索引</button>
+    </div>
+  </div>
+</dialog>
 
-<script>
-const TYPE_COLORS = {菜谱:"#4e79a7",食材:"#59a14f",调料:"#e15759",工序:"#f28e2b",
-                    口味:"#edc948",功效:"#b07aa1",人群:"#76b7b2",禁忌:"#9c755f"};
+<!-- ======================= 菜谱详情弹窗 ======================= -->
+<dialog id="recipeViewDialog" class="dialog">
+  <div class="dialog-card">
+    <div class="dialog-head">
+      <div><h3 id="viewTitle">菜谱详情</h3><p id="viewSub"></p></div>
+      <button class="icon-btn sm" data-close="recipeViewDialog" aria-label="关闭"><svg class="ic"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="dialog-body" id="viewBody"></div>
+  </div>
+</dialog>
 
-// 选项卡
-document.querySelectorAll('nav button').forEach(b=>{
-  b.onclick=()=>{
-    document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
-    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
-    b.classList.add('active');
-    document.getElementById('tab-'+b.dataset.tab).classList.add('active');
-    if(b.dataset.tab==='overview') loadStats();
-    if(b.dataset.tab==='admin') loadRecipes();
-    if(b.dataset.tab==='graph') loadSample();
-  };
-});
+<!-- ======================= 确认弹窗 ======================= -->
+<dialog id="confirmDialog" class="dialog dialog-sm">
+  <div class="dialog-card">
+    <div class="dialog-head">
+      <div><h3 id="confirmTitle">确认操作</h3></div>
+    </div>
+    <div class="dialog-body"><p id="confirmText" class="confirm-text"></p></div>
+    <div class="dialog-foot">
+      <button class="btn ghost" id="confirmCancel">取消</button>
+      <button class="btn danger" id="confirmOk">确认</button>
+    </div>
+  </div>
+</dialog>
 
-async function api(url, opts){ const r=await fetch(url,opts); return await r.json(); }
-function post(url,body){ return api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); }
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<datalist id="ingredientList"></datalist>
 
-// 概览
-async function loadStats(){
-  const s = await api('/api/stats');
-  const g=document.getElementById('statGrid');
-  g.innerHTML='';
-  const items=[['节点总数',s.nodes],['关系总数',s.edges]];
-  for(const [k,v] of Object.entries(s.type_counter)) items.push(['实体·'+k,v]);
-  items.forEach(([k,v])=>{ g.innerHTML+=`<div class="stat"><div class="num">${v}</div><div class="lbl">${k}</div></div>`; });
-  let rel='关系分布：'; for(const [k,v] of Object.entries(s.rel_counter)) rel+=`${k} ${v}；`;
-  document.getElementById('relInfo').textContent=rel;
-}
-
-// 图谱
-function loadSample(){ api('/api/graph/sample?n=14').then(d=>renderGraph(d)); }
-document.getElementById('graphSearch').addEventListener('keydown',e=>{
-  if(e.key==='Enter'){ const q=e.target.value.trim(); if(q) api('/api/subgraph?name='+encodeURIComponent(q)+'&radius=1').then(d=>renderGraph(d)); }
-});
-function renderGraph(data){
-  const svg=d3.select('#graph'); svg.selectAll('*').remove();
-  const W=svg.node().clientWidth, H=svg.node().clientHeight||560;
-  const sim=d3.forceSimulation(data.nodes)
-    .force('link',d3.forceLink(data.edges).id(d=>d.id).distance(70))
-    .force('charge',d3.forceManyBody().strength(-160))
-    .force('center',d3.forceCenter(W/2,H/2));
-  const link=svg.append('g').selectAll('line').data(data.edges).join('line')
-    .attr('stroke','#cbd5e1').attr('stroke-width',1);
-  const node=svg.append('g').selectAll('g').data(data.nodes).join('g').call(drag(sim));
-  node.append('circle').attr('r',d=>d.type==='菜谱'?9:6)
-    .attr('fill',d=>TYPE_COLORS[d.type]||'#888');
-  node.append('text').text(d=>d.id).attr('font-size',10).attr('dx',10).attr('dy',3)
-    .attr('fill','#374151');
-  node.on('click',(e,d)=>showNode(d.id));
-  sim.on('tick',()=>{
-    link.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y).attr('x2',d=>d.target.x).attr('y2',d=>d.target.y);
-    node.attr('transform',d=>`translate(${d.x},${d.y})`);
-  });
-}
-function drag(sim){
-  return d3.drag()
-    .on('start',(e,d)=>{ if(!e.active) sim.alphaTarget(.3).restart(); d.fx=d.x; d.fy=d.y; })
-    .on('drag',(e,d)=>{ d.fx=e.x; d.fy=e.y; })
-    .on('end',(e,d)=>{ if(!e.active) sim.alphaTarget(0); d.fx=null; d.fy=null; });
-}
-async function showNode(name){
-  const d=await api('/api/node?name='+encodeURIComponent(name));
-  if(!d){ return; }
-  let html=`<h2 style="font-size:15px">${name} <span class="pill">${d.attrs.type}</span></h2>`;
-  for(const k of ['cat','nature','allergen']) if(d.attrs[k]) html+=`<div class="kv"><b>${k}:</b> ${d.attrs[k]}</div>`;
-  html+='<div class="kv"><b>出边关系：</b></div>';
-  d.out.forEach(r=>html+=`<div class="kv">· ${r.relation} → ${r.target} <span class="pill">${r.target_type}</span></div>`);
-  const box=document.getElementById('nodeDetail'); box.style.display='block'; box.innerHTML=html;
-}
-
-// RAG问答
-async function askQA(){
-  const q=document.getElementById('qaQuestion').value.trim(); if(!q) return;
-  const profile={};
-  const al=document.getElementById('qaAllergies').value.trim(); if(al) profile.allergies=al.split(/[,，]/).map(s=>s.trim());
-  const pe=document.getElementById('qaPeople').value.trim(); if(pe) profile.people=pe.split(/[,，]/).map(s=>s.trim());
-  const r=await post('/api/qa',{question:q,profile});
-  const box=document.getElementById('qaAnswer'); box.style.display='block';
-  box.textContent=r.answer;
-}
-
-// 替代
-async function askSub(){
-  const ing=document.getElementById('subIng').value.trim(); if(!ing) return;
-  const allergies=document.getElementById('subAllergies').value.trim();
-  const dish=document.getElementById('subDish').value.trim();
-  const body={ingredient:ing};
-  if(allergies) body.allergies=allergies.split(/[,，]/).map(s=>s.trim());
-  if(dish) body.dish=dish.split(/[,，]/).map(s=>s.trim());
-  const r=await post('/api/substitute',body);
-  let html=`<h3>${r.ingredient} 的替代推荐</h3>`;
-  if(!r.alternatives.length) html+='<p>暂无可推荐替代。</p>';
-  r.alternatives.forEach((a,i)=>{
-    html+=`<div class="alt"><b>${i+1}. ${a.name}</b> <span class="pill">得分 ${a.score}</span><br><span class="small">${a.reason}</span></div>`;
-  });
-  document.getElementById('subResult').innerHTML=html;
-}
-
-// 禁忌
-async function askTaboo(){
-  const ing=document.getElementById('tabooIng').value.trim(); if(!ing) return;
-  const profile={};
-  const al=document.getElementById('tabooAllergies').value.trim(); if(al) profile.allergies=al.split(/[,，]/).map(s=>s.trim());
-  const pe=document.getElementById('tabooPeople').value.trim(); if(pe) profile.people=pe.split(/[,，]/).map(s=>s.trim());
-  const r=await post('/api/taboo',{ingredients:ing.split(/[,，]/).map(s=>s.trim()),profile});
-  let cls=r.risk_level==='高'?'risk-high':(r.risk_level==='中'?'risk-mid':'risk-low');
-  let html=`<h3>风险等级：<span class="${cls}">${r.risk_level}</span></h3>`;
-  if(r.warnings.length===0) html+='<p>未发现明显禁忌，可放心食用。</p>';
-  r.warnings.forEach(w=>html+=`<div class="warn">[${w.level}] ${w.type}：${w.detail}</div>`);
-  r.suggestions.forEach(s=>html+=`<div class="sug">建议：${s}</div>`);
-  document.getElementById('tabooResult').innerHTML=html;
-}
-
-// 后台管理
-async function loadRecipes(){
-  const q=document.getElementById('adminSearch').value.trim();
-  const list=await api('/api/recipes?q='+encodeURIComponent(q)+'&limit=200');
-  let html='<table><tr><th>ID</th><th>菜名</th><th>菜系</th><th>难度</th><th>耗时</th><th>操作</th></tr>';
-  list.forEach(r=>{
-    html+=`<tr><td>${r.id}</td><td>${r.name}</td><td>${r.cuisine}</td><td>${r.difficulty}</td><td>${r.cooking_time}分</td>
-      <td><button onclick="openForm('${r.id}')">编辑</button> <button onclick="delRecipe('${r.id}')">删除</button></td></tr>`;
-  });
-  html+='</table>';
-  document.getElementById('adminTable').innerHTML=html;
-}
-async function openForm(id){
-  document.getElementById('formCard').style.display='block';
-  if(id){
-    const r=await api('/api/recipes/'+id);
-    document.getElementById('formTitle').textContent='编辑菜谱';
-    document.getElementById('f_id').value=r.id;
-    document.getElementById('f_name').value=r.name;
-    document.getElementById('f_cuisine').value=r.cuisine;
-    document.getElementById('f_difficulty').value=r.difficulty;
-    document.getElementById('f_time').value=r.cooking_time;
-    document.getElementById('f_servings').value=r.servings;
-    document.getElementById('f_ingredients').value=r.ingredients.map(i=>i.name).join(',');
-    document.getElementById('f_desc').value=r.description||'';
-  } else {
-    document.getElementById('formTitle').textContent='新增菜谱';
-    ['f_id','f_name','f_cuisine','f_time','f_servings','f_ingredients','f_desc'].forEach(k=>document.getElementById(k).value='');
-    document.getElementById('f_difficulty').value='简单';
-  }
-}
-function closeForm(){ document.getElementById('formCard').style.display='none'; }
-async function saveRecipe(){
-  const name=document.getElementById('f_name').value.trim(); if(!name){ alert('请填写菜名'); return; }
-  const ings=document.getElementById('f_ingredients').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean);
-  const id=document.getElementById('f_id').value;
-  const data={
-    name, cuisine:document.getElementById('f_cuisine').value,
-    difficulty:document.getElementById('f_difficulty').value,
-    cooking_time:+document.getElementById('f_time').value||15,
-    servings:+document.getElementById('f_servings').value||2,
-    ingredients:ings.map(n=>({name:n,amount:'适量',category:'食材'})),
-    steps:[document.getElementById('f_desc').value||'（用户自定义菜谱）'],
-    flavors:[], effects:[], suitable_for:['一般人群'], taboos:[],
-    description:document.getElementById('f_desc').value
-  };
-  if(id){ await api('/api/recipes/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}); }
-  else { await post('/api/recipes',data); }
-  closeForm(); loadRecipes();
-}
-async function delRecipe(id){ if(confirm('确认删除 '+id+' ?')){ await api('/api/recipes/'+id,{method:'DELETE'}); loadRecipes(); } }
-
-// 初始化
-loadStats();
-</script>
+<script src="/static/app.js"></script>
 
 <!-- 演示模式：仅当 URL 带 ?demo=N 时启用，用于自动生成无声演示视频的真实界面帧。
      正常访问（不带参数）时完全不执行，系统行为不受任何影响。 -->
@@ -386,7 +530,7 @@ loadStats();
     while (Date.now() - t0 < ms) { try { if (fn()) return true; } catch (e) {} await wait(120); }
     return false;
   }
-  const qaReady = () => until(() => document.getElementById('qaAnswer').textContent.trim().length > 10);
+  const qaReady = () => until(() => document.getElementById('qaAnswer') && document.getElementById('qaAnswer').textContent.trim().length > 10);
   try {
     switch (step) {
       case '1':                                   // 系统概览
@@ -395,13 +539,12 @@ loadStats();
       case '2':                                   // 图谱可视化：示例力导向图
         tab('graph');
         await until(() => document.querySelectorAll('#graph circle').length > 3);
-        await wait(1500);                         // 等力导向布局收敛
+        await wait(1500);
         break;
       case '3': {                                 // 图谱可视化：搜索实体 + 节点详情
         tab('graph');
         await until(() => typeof d3 !== 'undefined' && document.querySelectorAll('#graph circle').length > 3);
         fill('graphSearch', '牛肉');
-        // 演示模式下压缩画布高度，使"节点详情"与图谱同时进入视口（正常访问不受影响）
         document.getElementById('graph').style.height = '340px';
         const nd = document.getElementById('nodeDetail');
         nd.style.maxHeight = '190px'; nd.style.overflow = 'auto';
@@ -439,7 +582,6 @@ loadStats();
       case '10':                                  // 后台管理：新增菜谱表单
         tab('admin');
         await until(() => document.querySelectorAll('#adminTable tr').length > 3);
-        // 演示模式下限制列表高度，使"新增菜谱"表单进入视口（正常访问不受影响）
         document.getElementById('adminTable').style.maxHeight = '300px';
         openForm(); await wait(300);
         break;

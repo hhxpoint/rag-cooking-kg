@@ -8,10 +8,16 @@
 答辩表述："基于领域规则与属性相似度的知识推理"。
 """
 import os
+import sys
 import json
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(HERE, "..", "..", "data")
+_SRC = os.path.abspath(os.path.join(HERE, ".."))
+if _SRC not in sys.path:
+    sys.path.insert(0, _SRC)
+from runtime_paths import data_dir as _data_dir  # noqa: E402
+
+DATA_DIR = _data_dir()
 
 with open(os.path.join(DATA_DIR, "ingredient_master.json"), encoding="utf-8") as f:
     MASTER = json.load(f)

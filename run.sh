@@ -1,8 +1,7 @@
-#!/bin/bash
-# 基于RAG的烹饪知识图谱构建与推理系统 —— 启动脚本（Linux/Mac）
-cd "$(dirname "$0")"
-echo "正在启动系统..."
-python3 src/api/server.py &
-sleep 2
-xdg-open http://localhost:8000 2>/dev/null || open http://localhost:8000 2>/dev/null || echo "请手动打开 http://localhost:8000"
-wait
+#!/usr/bin/env sh
+# 食鉴 · 烹饪知识图谱工作台 —— Linux / macOS 启动脚本
+# 优先启动桌面窗口（pywebview），缺少桌面依赖时自动回退为浏览器模式。
+cd "$(dirname "$0")" || exit 1
+PY=python3
+command -v python3 >/dev/null 2>&1 || PY=python
+exec "$PY" scripts/launch.py "$@"
